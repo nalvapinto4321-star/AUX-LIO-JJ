@@ -1,0 +1,6 @@
+{
+  "name": "Auxílio JJ",
+  "description": "Painel futurista de otimização para jogos Android: Turbo, 99 FPS, Internet, Lag, CPU, RAM, Calibrar Tela, Tela Lisa e Otimização PRO.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

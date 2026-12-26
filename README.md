@@ -1,11 +1,11 @@
-<div align="center">
+# Auxílio JJ
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Aplicativo Android futurista de otimização para jogos em Kotlin + Jetpack Compose.
 
-  <h1>Built with AI Studio</h2>
+## Como baixar o `Auxilio-JJ.apk`
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+1. Após enviar este projeto para o seu **GitHub**, aguarde cerca de 2 a 4 minutos enquanto a aba **Actions** compila automaticamente o APK.
+2. Abra a aba **Releases** (na lateral direita do repositório no GitHub).
+3. Clique em **`Auxilio-JJ.apk`** dentro da release **Auxílio JJ — Download do APK** para iniciar o download direto no celular.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+> Você também pode baixar o APK diretamente no AI Studio pelo menu de configurações do projeto (exportar APK/AAB).

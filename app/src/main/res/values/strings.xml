@@ -1,0 +1,23 @@
+<resources>
+    <string name="app_name">Auxílio JJ</string>
+    <string name="status_on_toast">LIGADA COM SUCESSO</string>
+    <string name="status_off_toast">DESLIGADA COM SUCESSO</string>
+    <string name="tab_painel">PAINEL</string>
+    <string name="tab_jogos">JOGOS PRO</string>
+    <string name="tab_tela">TELA &amp; CPU</string>
+    <string name="hero_subtitle">NÚCLEO CYBER 2026 // ATIVO</string>
+    <string name="section_modules">MÓDULOS DE OTIMIZAÇÃO</string>
+    <string name="section_telemetry">TELEMETRIA EM TEMPO REAL</string>
+    <string name="section_pro_games">OTIMIZAÇÃO PRO</string>
+    <string name="section_calibration">CALIBRAR TELA</string>
+    <string name="btn_boost_all">ATIVAR TURBO TOTAL</string>
+    <string name="btn_add_game">ESCOLHER JOGO</string>
+    <string name="btn_launch_pro">OTIMIZAR E JOGAR</string>
+    <string name="btn_run_ping">TESTAR PING</string>
+    <string name="btn_calibrate_start">INICIAR CALIBRAÇÃO</string>
+    <string name="btn_reset">REDEFINIR</string>
+    <string name="search_games_hint">Buscar jogo ou app instalado...</string>
+    <string name="empty_games_title">Nenhum jogo no Modo PRO</string>
+    <string name="empty_games_desc">Toque em ESCOLHER JOGO para selecionar jogos instalados no seu celular e otimizar antes de abrir.</string>
+    <string name="desc_jj_logo">Logotipo Auxílio JJ</string>
+</resources>

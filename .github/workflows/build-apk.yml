@@ -1,0 +1,76 @@
+name: Build Auxílio JJ APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure debug keystore exists for signingConfig
+        run: |
+          if [ ! -f debug.keystore ]; then
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew || true
+
+      - name: Build Debug APK
+        run: |
+          if [ -f gradlew ]; then
+            ./gradlew :app:assembleDebug --no-daemon
+          else
+            gradle :app:assembleDebug --no-daemon
+          fi
+
+      - name: Rename APK to Auxilio-JJ.apk
+        run: |
+          mkdir -p release-apk
+          cp app/build/outputs/apk/debug/app-debug.apk release-apk/Auxilio-JJ.apk
+          ls -lh release-apk/Auxilio-JJ.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Auxilio-JJ-APK
+          path: release-apk/Auxilio-JJ.apk
+
+      - name: Publish clickable GitHub Release download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Auxílio JJ — Download do APK"
+          body: |
+            ## Auxílio JJ (.apk)
+            Clique em **`Auxilio-JJ.apk`** abaixo para baixar e instalar o aplicativo no seu Android.
+          files: release-apk/Auxilio-JJ.apk
+          make_latest: "true"
