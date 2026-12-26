@@ -13,6 +13,7 @@ import com.example.data.MainUiState
 import com.example.data.OptimizationModuleId
 import com.example.data.PreferencesStore
 import com.example.data.ToggleBannerEvent
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +36,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _toastQueue = MutableStateFlow<Pair<Long, String>?>(null)
     val toastQueue: StateFlow<Pair<Long, String>?> = _toastQueue.asStateFlow()
 
+    @Volatile
     private var liveFpsValue: Int = 60
+    @Volatile
     private var jankFrames: Int = 0
+    @Volatile
     private var lastFreedMb: Long = 0L
+    @Volatile
     private var lastPingMs: Int? = null
     private var eventCounter: Long = 0L
-    private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+    private var lastWifiLockRequested: Boolean? = null
+    private var telemetryLoopJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -58,30 +64,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         calibration = calibration
                     )
                 }
-                // Keep Wi-Fi low-latency lock synchronized with saved toggle
+                // Sync Wi-Fi low-latency lock only when state actually changes
                 val wantLowLatency = modules[OptimizationModuleId.INTERNET] == true ||
                     modules[OptimizationModuleId.TURBO] == true
-                engine.setLowLatencyWifiLock(wantLowLatency)
+                if (lastWifiLockRequested != wantLowLatency) {
+                    lastWifiLockRequested = wantLowLatency
+                    engine.setLowLatencyWifiLock(wantLowLatency)
+                }
             }
         }
 
-        // Initial real telemetry read, ping & installed games scan
+        // Initial real telemetry read & silent ping (defer heavy app scan until tab 1 or after startup)
         refreshTelemetryOnce()
         runPingCheck(silent = true)
-        loadInstalledApps()
+    }
 
-        // Periodic live telemetry loop
-        viewModelScope.launch {
-            while (true) {
-                delay(1800L)
-                refreshTelemetryOnce()
+    fun setAppForeground(inForeground: Boolean) {
+        if (inForeground) {
+            refreshTelemetryOnce()
+            if (telemetryLoopJob?.isActive != true) {
+                telemetryLoopJob = viewModelScope.launch {
+                    while (true) {
+                        delay(3000L)
+                        refreshTelemetryOnce()
+                    }
+                }
             }
+        } else {
+            telemetryLoopJob?.cancel()
+            telemetryLoopJob = null
         }
     }
 
     fun selectTab(index: Int) {
         _uiState.update { it.copy(selectedTab = index) }
-        if (index == 1 && _uiState.value.installedApps.isEmpty()) {
+        if (index == 1 && _uiState.value.installedApps.isEmpty() && !_uiState.value.isLoadingApps) {
             loadInstalledApps()
         }
     }
@@ -94,21 +111,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(onlyGamesFilter = !it.onlyGamesFilter) }
     }
 
-    fun updateLiveFps(fps: Int, jankDetected: Boolean) {
+    fun updateLiveFps(fps: Int, jankIncrement: Int) {
         liveFpsValue = fps.coerceIn(1, 240)
-        if (jankDetected) {
-            jankFrames++
+        if (jankIncrement > 0) {
+            jankFrames += jankIncrement
         }
     }
 
     fun refreshTelemetryOnce() {
-        val telemetry = engine.readFullTelemetry(
-            currentLiveFps = liveFpsValue,
-            jankCount = jankFrames,
-            lastFreedMb = lastFreedMb,
-            lastPingMs = lastPingMs
-        )
-        _uiState.update { it.copy(telemetry = telemetry) }
+        viewModelScope.launch {
+            val telemetry = engine.readFullTelemetry(
+                currentLiveFps = liveFpsValue,
+                jankCount = jankFrames,
+                lastFreedMb = lastFreedMb,
+                lastPingMs = lastPingMs
+            )
+            _uiState.update { it.copy(telemetry = telemetry) }
+        }
     }
 
     fun toggleModule(id: OptimizationModuleId, activity: Activity?) {
@@ -424,10 +443,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(recentLogs = (listOf(line) + it.recentLogs).take(12)) }
     }
 
-    private fun nowStamp(): String = timeFmt.format(Date())
+    private fun nowStamp(): String =
+        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 
     override fun onCleared() {
         super.onCleared()
+        telemetryLoopJob?.cancel()
         engine.setLowLatencyWifiLock(false)
         engine.applyThreadPriorityBoost(false)
     }

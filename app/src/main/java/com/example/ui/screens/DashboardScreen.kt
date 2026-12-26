@@ -50,6 +50,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import java.util.Locale
 import com.example.data.MainUiState
 import com.example.data.OptimizationModuleId
 import com.example.ui.components.CyberArcGauge
@@ -202,10 +203,11 @@ fun DashboardScreen(
                         secondaryColor = CyberOrange
                     )
 
+                    val freeGbText = String.format(Locale.getDefault(), "%.1fGB", telemetry.availableRamMb / 1024f)
                     CyberArcGauge(
                         label = "RAM USO",
                         valueText = "${telemetry.usedRamPercent}%",
-                        unitText = "${telemetry.availableRamMb / 1024f}".take(3) + "GB",
+                        unitText = freeGbText,
                         progress = telemetry.usedRamPercent / 100f,
                         accentColor = CyberOrange,
                         secondaryColor = NeonAmber

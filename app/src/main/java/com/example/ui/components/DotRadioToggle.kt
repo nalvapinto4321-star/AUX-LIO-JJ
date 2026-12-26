@@ -1,12 +1,8 @@
 package com.example.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -36,10 +32,9 @@ import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.SolarCore
 
 /**
- * Custom cyber radio-dot toggle ("bolinha que quando clica fica preenchida").
- * Reserves at least 48dp x 48dp touch target for accessibility.
- * When OFF: hollow glowing orange ring.
- * When ON: filled glowing yellow-to-orange core with animated energy pulse halo.
+ * Lightweight cyber radio-dot toggle ("bolinha que quando clica fica preenchida").
+ * Reserves a 48dp x 48dp touch target for accessibility.
+ * Removes continuous infinite pulse loops so 8+ active toggles consume 0% idle GPU.
  */
 @Composable
 fun DotRadioToggle(
@@ -60,19 +55,8 @@ fun DotRadioToggle(
     )
     val ringColor by animateColorAsState(
         targetValue = if (checked) ElectricYellow else CyberOrange.copy(alpha = 0.65f),
-        animationSpec = tween(220),
+        animationSpec = tween(180),
         label = "ring_color"
-    )
-
-    val pulseTransition = rememberInfiniteTransition(label = "dot_pulse")
-    val pulse by pulseTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulse_wave"
     )
 
     val interactionSource = remember { MutableInteractionSource() }
@@ -96,25 +80,23 @@ fun DotRadioToggle(
             val centerOffset = center
 
             if (checked) {
-                // Animated expanding cyber pulse ring
-                val haloRadius = outerRadius + (5.dp.toPx() * pulse)
+                // Static neon glow aura — identical futuristic look with zero idle frame drain
                 drawCircle(
-                    color = ElectricYellow.copy(alpha = (1f - pulse) * 0.45f),
-                    radius = haloRadius,
+                    color = ElectricYellow.copy(alpha = 0.25f),
+                    radius = outerRadius + 3.5.dp.toPx(),
                     center = centerOffset,
-                    style = Stroke(width = 1.6.dp.toPx())
+                    style = Stroke(width = 1.4.dp.toPx())
                 )
-                // Soft inner glow aura
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            CyberOrange.copy(alpha = 0.42f),
+                            CyberOrange.copy(alpha = 0.38f),
                             Color.Transparent
                         ),
                         center = centerOffset,
-                        radius = outerRadius * 1.45f
+                        radius = outerRadius * 1.4f
                     ),
-                    radius = outerRadius * 1.45f,
+                    radius = outerRadius * 1.4f,
                     center = centerOffset
                 )
             }
@@ -140,7 +122,6 @@ fun DotRadioToggle(
                     center = centerOffset
                 )
             } else {
-                // Tiny dormant tactical dot hint at center
                 drawCircle(
                     color = CyberOrange.copy(alpha = 0.18f),
                     radius = 2.5.dp.toPx(),

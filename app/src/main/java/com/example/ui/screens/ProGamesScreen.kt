@@ -1,8 +1,6 @@
 package com.example.ui.screens
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.drawable.Drawable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -309,7 +307,7 @@ private fun PinnedProGameCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                AppIconBitmap(drawable = game.icon, name = game.appName, size = 50.dp)
+                AppIconBitmap(bitmap = game.iconBitmap, name = game.appName, size = 50.dp)
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -407,7 +405,7 @@ private fun CatalogAppRow(
                 .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AppIconBitmap(drawable = app.icon, name = app.appName, size = 42.dp)
+            AppIconBitmap(bitmap = app.iconBitmap, name = app.appName, size = 42.dp)
             Spacer(modifier = Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -498,29 +496,15 @@ private fun FilterChipCyber(
 
 @Composable
 private fun AppIconBitmap(
-    drawable: Drawable?,
+    bitmap: Bitmap?,
     name: String,
     size: androidx.compose.ui.unit.Dp
 ) {
-    val bitmap = remember(drawable) {
-        drawable?.let { d ->
-            runCatching {
-                val bmp = Bitmap.createBitmap(
-                    d.intrinsicWidth.coerceAtLeast(64),
-                    d.intrinsicHeight.coerceAtLeast(64),
-                    Bitmap.Config.ARGB_8888
-                )
-                val canvas = Canvas(bmp)
-                d.setBounds(0, 0, canvas.width, canvas.height)
-                d.draw(canvas)
-                bmp.asImageBitmap()
-            }.getOrNull()
-        }
-    }
+    val imageBitmap = remember(bitmap) { bitmap?.asImageBitmap() }
 
-    if (bitmap != null) {
+    if (imageBitmap != null) {
         Image(
-            bitmap = bitmap,
+            bitmap = imageBitmap,
             contentDescription = name,
             modifier = Modifier
                 .size(size)

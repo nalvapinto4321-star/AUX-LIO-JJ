@@ -90,9 +90,11 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
 
     private var frameCount = 0
+    private var pendingJank = 0
     private var lastFpsTimestampNs = 0L
     private var lastFrameNs = 0L
     private var isMonitoringFrames = false
+    private var lastAppliedHighHz: Boolean? = null
 
     private val frameCallback = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
@@ -102,18 +104,19 @@ class MainActivity : ComponentActivity() {
                 lastFrameNs = frameTimeNanos
             }
             val deltaFrameMs = (frameTimeNanos - lastFrameNs) / 1_000_000f
-            val jank = deltaFrameMs > 34f
+            if (deltaFrameMs > 34f) {
+                pendingJank++
+            }
             lastFrameNs = frameTimeNanos
             frameCount++
 
             val elapsedNs = frameTimeNanos - lastFpsTimestampNs
-            if (elapsedNs >= 500_000_000L) {
+            if (elapsedNs >= 1_000_000_000L) {
                 val fps = ((frameCount * 1_000_000_000.0) / elapsedNs).toInt()
-                viewModel.updateLiveFps(fps, jank)
+                viewModel.updateLiveFps(fps, pendingJank)
                 frameCount = 0
+                pendingJank = 0
                 lastFpsTimestampNs = frameTimeNanos
-            } else if (jank) {
-                viewModel.updateLiveFps(viewModel.uiState.value.telemetry.liveFps, true)
             }
             Choreographer.getInstance().postFrameCallback(this)
         }
@@ -144,12 +147,15 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Sync real window refresh rate preference with active modules
+                // Sync real window refresh rate preference only when toggled
                 val wantHighHz = uiState.enabledModules[OptimizationModuleId.FPS_99] == true ||
                     uiState.enabledModules[OptimizationModuleId.TELA_LISA] == true ||
                     uiState.enabledModules[OptimizationModuleId.TURBO] == true
                 LaunchedEffect(wantHighHz) {
-                    viewModel.engine.applyPreferredRefreshRate(this@MainActivity, wantHighHz)
+                    if (lastAppliedHighHz != wantHighHz) {
+                        lastAppliedHighHz = wantHighHz
+                        viewModel.engine.applyPreferredRefreshRate(this@MainActivity, wantHighHz)
+                    }
                 }
 
                 BackHandler(enabled = uiState.selectedTab != 0) {
@@ -315,14 +321,16 @@ class MainActivity : ComponentActivity() {
         isMonitoringFrames = true
         lastFpsTimestampNs = 0L
         frameCount = 0
+        pendingJank = 0
         Choreographer.getInstance().postFrameCallback(frameCallback)
-        viewModel.refreshTelemetryOnce()
+        viewModel.setAppForeground(true)
     }
 
     override fun onPause() {
         super.onPause()
         isMonitoringFrames = false
         Choreographer.getInstance().removeFrameCallback(frameCallback)
+        viewModel.setAppForeground(false)
     }
 }
 

@@ -150,6 +150,7 @@ fun DisplayCpuScreen(
                             .pointerInput(isCalibrating, targetX, targetY, hitCount) {
                                 if (isCalibrating) {
                                     detectTapGestures { offset ->
+                                        if (targetSpawnNs <= 0L) return@detectTapGestures
                                         val now = System.nanoTime()
                                         val reactionMs = ((now - targetSpawnNs) / 1_000_000f).coerceIn(1f, 2000f)
                                         val tx = size.width * targetX

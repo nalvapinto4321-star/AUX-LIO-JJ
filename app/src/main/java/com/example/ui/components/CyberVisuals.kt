@@ -1,12 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -19,9 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -42,34 +35,15 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.VoidBlack
 
 /**
- * Full-bleed futuristic cyber-hacker background with orange/yellow energy core,
- * tactical grid lines, and subtle animated scan beam.
+ * Lightweight cyber-hacker background optimized for weak/low-end phones.
+ * Uses drawWithCache so gradients and tactical grid lines are computed once
+ * instead of redrawing continuously every frame (zero idle CPU/GPU drain).
  */
 @Composable
 fun CyberHudBackground(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "hud_bg")
-    val scanProgress by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "scanline"
-    )
-    val glowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -83,81 +57,65 @@ fun CyberHudBackground(
                     )
                 )
             )
-    ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
 
-            // Top-right warm orange radial glow
-            drawCircle(
-                brush = Brush.radialGradient(
+                val topGlowCenter = Offset(w * 0.9f, h * 0.08f)
+                val topGlowRadius = w * 0.85f
+                val topGlowBrush = Brush.radialGradient(
                     colors = listOf(
-                        CyberOrange.copy(alpha = 0.16f * glowPulse),
+                        CyberOrange.copy(alpha = 0.16f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.9f, h * 0.08f),
-                    radius = w * 0.85f
-                ),
-                center = Offset(w * 0.9f, h * 0.08f),
-                radius = w * 0.85f
-            )
+                    center = topGlowCenter,
+                    radius = topGlowRadius
+                )
 
-            // Bottom-left electric yellow subtle ambient glow
-            drawCircle(
-                brush = Brush.radialGradient(
+                val bottomGlowCenter = Offset(w * 0.1f, h * 0.82f)
+                val bottomGlowRadius = w * 0.7f
+                val bottomGlowBrush = Brush.radialGradient(
                     colors = listOf(
-                        ElectricYellow.copy(alpha = 0.07f * glowPulse),
+                        ElectricYellow.copy(alpha = 0.07f),
                         Color.Transparent
                     ),
-                    center = Offset(w * 0.1f, h * 0.82f),
-                    radius = w * 0.7f
-                ),
-                center = Offset(w * 0.1f, h * 0.82f),
-                radius = w * 0.7f
-            )
-
-            // Tactical micro grid
-            val step = 34.dp.toPx()
-            val gridColor = CyberOrange.copy(alpha = 0.055f)
-            var x = 0f
-            while (x <= w) {
-                drawLine(
-                    color = gridColor,
-                    start = Offset(x, 0f),
-                    end = Offset(x, h),
-                    strokeWidth = 1f
+                    center = bottomGlowCenter,
+                    radius = bottomGlowRadius
                 )
-                x += step
-            }
-            var y = 0f
-            while (y <= h) {
-                drawLine(
-                    color = gridColor,
-                    start = Offset(0f, y),
-                    end = Offset(w, y),
-                    strokeWidth = 1f
-                )
-                y += step
-            }
 
-            // Moving cyber scanline
-            val scanY = scanProgress * h
-            drawRect(
-                brush = Brush.verticalGradient(
+                val step = 42.dp.toPx()
+                val gridColor = CyberOrange.copy(alpha = 0.05f)
+
+                val horizonLineY = h * 0.24f
+                val horizonBrush = Brush.horizontalGradient(
                     colors = listOf(
                         Color.Transparent,
-                        NeonAmber.copy(alpha = 0.06f),
-                        ElectricYellow.copy(alpha = 0.12f),
+                        NeonAmber.copy(alpha = 0.18f),
+                        ElectricYellow.copy(alpha = 0.22f),
                         Color.Transparent
-                    ),
-                    startY = scanY - 40f,
-                    endY = scanY + 40f
-                ),
-                topLeft = Offset(0f, scanY - 40f),
-                size = Size(w, 80f)
-            )
-        }
+                    )
+                )
 
+                onDrawBehind {
+                    drawCircle(brush = topGlowBrush, center = topGlowCenter, radius = topGlowRadius)
+                    drawCircle(brush = bottomGlowBrush, center = bottomGlowCenter, radius = bottomGlowRadius)
+
+                    var x = 0f
+                    while (x <= w) {
+                        drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+                        x += step
+                    }
+                    var y = 0f
+                    while (y <= h) {
+                        drawLine(gridColor, Offset(0f, y), Offset(w, y), strokeWidth = 1f)
+                        y += step
+                    }
+
+                    // Crisp static cyber accent line
+                    drawLine(horizonBrush, Offset(0f, horizonLineY), Offset(w, horizonLineY), strokeWidth = 1.2f)
+                }
+            }
+    ) {
         content()
     }
 }
@@ -197,15 +155,15 @@ fun CyberArcGauge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Outer faint glow arc
+            // Subtle glow arc
             drawArc(
-                color = accentColor.copy(alpha = 0.25f),
+                color = accentColor.copy(alpha = 0.22f),
                 startAngle = 135f,
                 sweepAngle = 270f * clamped,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,
-                style = Stroke(width = strokePx * 1.9f, cap = StrokeCap.Round)
+                style = Stroke(width = strokePx * 1.75f, cap = StrokeCap.Round)
             )
 
             // Main gradient arc

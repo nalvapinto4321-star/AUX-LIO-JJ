@@ -1,6 +1,6 @@
 package com.example.data
 
-import android.graphics.drawable.Drawable
+import android.graphics.Bitmap
 
 enum class OptimizationModuleId(
     val title: String,
@@ -85,7 +85,7 @@ data class InstalledGameInfo(
     val appName: String,
     val isDetectedGame: Boolean,
     val versionName: String,
-    val icon: Drawable? = null
+    val iconBitmap: Bitmap? = null
 )
 
 data class CalibrationMetrics(

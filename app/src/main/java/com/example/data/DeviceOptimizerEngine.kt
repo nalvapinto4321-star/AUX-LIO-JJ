@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.drawable.Drawable
 import android.hardware.display.DisplayManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -86,11 +89,10 @@ class DeviceOptimizerEngine(private val context: Context) {
                 }
         }
 
-        // Clear own temporary cache files
-        runCatching {
-            context.cacheDir?.listFiles()?.forEach { it.deleteRecursively() }
+        // Clear own temporary cache files safely per entry
+        context.cacheDir?.listFiles()?.forEach { child ->
+            runCatching { child.deleteRecursively() }
         }
-        System.gc()
         val (_, afterAvail, _) = readMemoryInfo()
         val freed = (afterAvail - beforeAvail).coerceAtLeast(0L)
         freed to killedRequests
@@ -139,7 +141,7 @@ class DeviceOptimizerEngine(private val context: Context) {
             val start = System.nanoTime()
             val ok = runCatching {
                 Socket().use { socket ->
-                    socket.connect(InetSocketAddress(host, port), 1800)
+                    socket.connect(InetSocketAddress(host, port), 1500)
                 }
                 true
             }.getOrDefault(false)
@@ -167,15 +169,15 @@ class DeviceOptimizerEngine(private val context: Context) {
         }
 
         activity.runOnUiThread {
+            if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
             val params = activity.window.attributes
-            if (enableHighRefresh && targetMode != null) {
-                params.preferredDisplayModeId = targetMode.modeId
-                params.preferredRefreshRate = targetMode.refreshRate
-            } else {
-                params.preferredDisplayModeId = 0
-                params.preferredRefreshRate = 0f
+            val desiredModeId = if (enableHighRefresh && targetMode != null) targetMode.modeId else 0
+            val desiredHz = if (enableHighRefresh && targetMode != null) targetMode.refreshRate else 0f
+            if (params.preferredDisplayModeId != desiredModeId || params.preferredRefreshRate != desiredHz) {
+                params.preferredDisplayModeId = desiredModeId
+                params.preferredRefreshRate = desiredHz
+                activity.window.attributes = params
             }
-            activity.window.attributes = params
         }
 
         return targetMode?.refreshRate ?: currentRefresh
@@ -189,12 +191,12 @@ class DeviceOptimizerEngine(private val context: Context) {
         }
     }
 
-    fun readFullTelemetry(
+    suspend fun readFullTelemetry(
         currentLiveFps: Int,
         jankCount: Int,
         lastFreedMb: Long,
         lastPingMs: Int?
-    ): DeviceTelemetry {
+    ): DeviceTelemetry = withContext(Dispatchers.IO) {
         val (totalMb, availMb, usedPct) = readMemoryInfo()
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         val memInfo = ActivityManager.MemoryInfo()
@@ -224,7 +226,7 @@ class DeviceOptimizerEngine(private val context: Context) {
         val cpuArch = Build.SUPPORTED_ABIS.firstOrNull()?.uppercase() ?: "ARM64"
         val freqs = readCpuFrequenciesMhz()
 
-        return DeviceTelemetry(
+        DeviceTelemetry(
             totalRamMb = totalMb,
             availableRamMb = availMb,
             usedRamPercent = usedPct,
@@ -356,27 +358,23 @@ class DeviceOptimizerEngine(private val context: Context) {
             } else {
                 false
             }
+            val labelLower = label.lowercase()
+            val pkgLower = pkg.lowercase()
             val matchesKeyword = knownGameKeywords.any { kw ->
-                label.lowercase().contains(kw) || pkg.lowercase().contains(kw)
+                labelLower.contains(kw) || pkgLower.contains(kw)
             }
-            val version = runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0)).versionName
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageInfo(pkg, 0).versionName
-                }
-            }.getOrNull() ?: "1.0"
 
-            val icon = runCatching { info.loadIcon(pm) }.getOrNull()
+            val iconBitmap = runCatching {
+                drawableToCompactBitmap(info.loadIcon(pm), 96)
+            }.getOrNull()
 
             items.add(
                 InstalledGameInfo(
                     packageName = pkg,
                     appName = label,
                     isDetectedGame = isGameCategory || matchesKeyword,
-                    versionName = version,
-                    icon = icon
+                    versionName = "",
+                    iconBitmap = iconBitmap
                 )
             )
         }
@@ -385,6 +383,14 @@ class DeviceOptimizerEngine(private val context: Context) {
             compareByDescending<InstalledGameInfo> { it.isDetectedGame }
                 .thenBy { it.appName.lowercase() }
         )
+    }
+
+    private fun drawableToCompactBitmap(drawable: Drawable, targetSizePx: Int): Bitmap {
+        val bmp = Bitmap.createBitmap(targetSizePx, targetSizePx, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        drawable.setBounds(0, 0, targetSizePx, targetSizePx)
+        drawable.draw(canvas)
+        return bmp
     }
 
     fun launchPackage(packageName: String): Boolean {
